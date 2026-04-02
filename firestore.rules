@@ -1,0 +1,96 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    
+    // ===============================================================
+    // Assumed Data Model
+    // ===============================================================
+    //
+    // Collection: users
+    // Document ID: {uid}
+    // Fields:
+    //   - uid: string (required) - The unique ID of the user.
+    //   - name: string (required) - The display name of the user.
+    //   - avatar: string (optional) - The base64 or URL of the user's avatar.
+    //   - updatedAt: number (optional) - The timestamp of the last update.
+    //
+    // Collection: chats
+    // Document ID: {chatId}
+    // Fields:
+    //   - id: string (required) - The unique ID of the chat.
+    //   - uid: string (required) - The ID of the user who owns this chat.
+    //   - title: string (required) - The title of the chat.
+    //   - createdAt: number (required) - The timestamp when the chat was created.
+    //
+    // Collection: chats/{chatId}/messages
+    // Document ID: {messageId}
+    // Fields:
+    //   - id: string (required) - The unique ID of the message.
+    //   - role: string (required, enum: ["user", "model"]) - The role of the sender.
+    //   - content: string (required) - The text content of the message.
+    //   - timestamp: number (required) - The timestamp when the message was sent.
+    //   - attachments: array (optional) - List of attachments.
+    //
+    // ===============================================================
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+    
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function isChatOwner(chatId) {
+      return isAuthenticated() && get(/databases/$(database)/documents/chats/$(chatId)).data.uid == request.auth.uid;
+    }
+
+    function isValidUser(data) {
+      return data.keys().hasAll(['uid', 'name']) &&
+             data.uid is string && data.uid.size() > 0 &&
+             data.name is string && data.name.size() > 0 && data.name.size() < 100;
+    }
+
+    function isValidChat(data) {
+      return data.keys().hasAll(['id', 'uid', 'title', 'createdAt']) &&
+             data.id is string && data.uid == request.auth.uid &&
+             data.title is string && data.title.size() < 200 &&
+             data.createdAt is number;
+    }
+
+    function isValidMessage(data) {
+      return data.keys().hasAll(['id', 'role', 'content', 'timestamp']) &&
+             data.role in ['user', 'model'] &&
+             data.content is string && data.content.size() < 10000 &&
+             data.timestamp is number;
+    }
+
+    // ===============================================================
+    // Rules
+    // ===============================================================
+
+    match /users/{uid} {
+      allow read: if isOwner(uid);
+      allow create: if isOwner(uid) && isValidUser(request.resource.data);
+      allow update: if isOwner(uid) && isValidUser(request.resource.data);
+    }
+
+    match /chats/{chatId} {
+      allow read: if isOwner(resource.data.uid);
+      allow create: if isAuthenticated() && isValidChat(request.resource.data);
+      allow update: if isOwner(resource.data.uid) && isValidChat(request.resource.data);
+      allow delete: if isOwner(resource.data.uid);
+
+      match /messages/{messageId} {
+        allow read: if isChatOwner(chatId);
+        allow create: if isChatOwner(chatId) && isValidMessage(request.resource.data);
+        allow update: if false; // Messages are immutable
+        allow delete: if isChatOwner(chatId);
+      }
+    }
+  }
+}

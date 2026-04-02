@@ -1,0 +1,66 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "User Profile",
+      "description": "Stores user profile information like name and avatar.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "description": "The unique ID of the user." },
+        "name": { "type": "string", "description": "The display name of the user." },
+        "avatar": { "type": "string", "description": "The base64 or URL of the user's avatar." },
+        "updatedAt": { "type": "number", "description": "The timestamp of the last update." }
+      },
+      "required": ["uid", "name"]
+    },
+    "Chat": {
+      "title": "Chat",
+      "description": "Metadata for a chat session.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "description": "The unique ID of the chat." },
+        "uid": { "type": "string", "description": "The ID of the user who owns this chat." },
+        "title": { "type": "string", "description": "The title of the chat." },
+        "createdAt": { "type": "number", "description": "The timestamp when the chat was created." }
+      },
+      "required": ["id", "uid", "title", "createdAt"]
+    },
+    "Message": {
+      "title": "Message",
+      "description": "A single message in a chat.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "description": "The unique ID of the message." },
+        "role": { "type": "string", "enum": ["user", "model"], "description": "The role of the sender." },
+        "content": { "type": "string", "description": "The text content of the message." },
+        "timestamp": { "type": "number", "description": "The timestamp when the message was sent." },
+        "attachments": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "type": { "type": "string", "enum": ["image", "video", "file"] },
+              "url": { "type": "string" },
+              "name": { "type": "string" },
+              "mimeType": { "type": "string" }
+            }
+          }
+        }
+      },
+      "required": ["id", "role", "content", "timestamp"]
+    }
+  },
+  "firestore": {
+    "/users/{uid}": {
+      "schema": "UserProfile",
+      "description": "User profile documents."
+    },
+    "/chats/{chatId}": {
+      "schema": "Chat",
+      "description": "Chat metadata documents."
+    },
+    "/chats/{chatId}/messages/{messageId}": {
+      "schema": "Message",
+      "description": "Messages within a specific chat."
+    }
+  }
+}
